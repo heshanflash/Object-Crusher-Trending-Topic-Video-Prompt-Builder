@@ -6,7 +6,7 @@
 A zero-dependency static website that:
 
 1. **Fetches the current top twenty trending topics** (Google News trending headlines, refreshed automatically every 6 hours by a GitHub Action),
-2. lets the visitor **pick a category and a region** — or search any custom topic (JCB, truck, car, smartphones, supercars…),
+2. lets the visitor **pick an object category and a region** — or search any custom topic (JCB, truck, car, smartphones, supercars…),
 3. **inserts the selected object as the `TARGET SUBJECT`** of the fixed **Object Crusher master video prompt** (industrial twin-shaft shredder, raw 9:16 documentary footage, workshop ASMR audio) — every base instruction stays byte-for-byte identical,
 4. outputs the complete, ready-to-paste master prompt with one-click **copy** and **.txt download**.
 
@@ -45,7 +45,7 @@ GitHub Pages ◄────────────────── index.htm
 
 ## Categories & regions
 
-- **Categories:** Trending Now · World · Business · Technology · Entertainment · Sports · Science · Health (top **20** each)
+- **Object categories:** Gadgets & Phones · Cars & Supercars · Trucks & Heavy Machinery · Motorcycles & Bikes · Drones & Cameras · Home Appliances · Gaming & Consoles · Smartwatches & Wearables (top **20**  trending objects each — no politics/world news)
 - **Regions:** Sri Lanka (default) · Global/US · Singapore · India
 - Missing/sparse category feeds are automatically backfilled from the Global/US edition.
 

@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """
-Fetch the current top-10 trending topics per category and region
+Fetch the current top-20 trending OBJECT topics per category and region
 from Google News RSS and write them to data/trends.json.
+
+Object Crusher edition: every category is an object vertical (machines,
+cars, gadgets, appliances…) so list items are physically crushable things —
+not politics/world news.
 
 Stdlib only — no dependencies. Run manually with:
     python scripts/fetch_trends.py
 
 Runs automatically every 6 hours via .github/workflows/update-trends.yml
-so the static site always serves fresh trending topics with zero CORS issues.
+so the static site always serves fresh trending objects with zero CORS issues.
 """
 
 import json
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -34,23 +39,22 @@ REGIONS = {
     "in": {"label": "India", "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
 }
 
+# (key, label, Google News search query) — object verticals only
 CATEGORIES = [
-    ("trending", "Trending Now", None),  # None = overall top stories feed
-    ("world", "World", "WORLD"),
-    ("business", "Business", "BUSINESS"),
-    ("technology", "Technology", "TECHNOLOGY"),
-    ("entertainment", "Entertainment", "ENTERTAINMENT"),
-    ("sports", "Sports", "SPORTS"),
-    ("science", "Science", "SCIENCE"),
-    ("health", "Health", "HEALTH"),
+    ("gadgets",    "Gadgets & Phones",        "smartphone OR gadget OR iphone OR \"pixel phone\""),
+    ("supercars",  "Cars & Supercars",        "supercar OR \"sports car\" OR \"electric car\" OR hypercar"),
+    ("trucks",     "Trucks & Heavy Machinery", "\"heavy machinery\" OR excavator OR bulldozer OR JCB OR dump truck"),
+    ("bikes",      "Motorcycles & Bikes",     "motorcycle OR superbike OR \"electric bike\" OR scooter"),
+    ("drones",     "Drones & Cameras",        "drone OR \"mirrorless camera\" OR gimbal OR action camera"),
+    ("appliances", "Home Appliances",         "refrigerator OR \"washing machine\" OR microwave OR \"home appliance\""),
+    ("gaming",     "Gaming & Consoles",       "PlayStation OR Xbox OR \"gaming console\" OR \"gaming pc\""),
+    ("watches",    "Smartwatches & Wearables", "smartwatch OR \"fitness tracker\" OR wearable OR \"smart glasses\""),
 ]
 
 
-def feed_url(region: dict, topic: str | None) -> str:
-    q = f"hl={region['hl']}&gl={region['gl']}&ceid={region['ceid']}"
-    if topic is None:
-        return f"{BASE}?{q}"
-    return f"{BASE}/headlines/section/topic/{topic}?{q}"
+def feed_url(region: dict, query: str) -> str:
+    ceid = f"hl={region['hl']}&gl={region['gl']}&ceid={region['ceid']}"
+    return f"{BASE}/search?q={urllib.parse.quote(query)}&{ceid}"
 
 
 def clean_title(title: str) -> str:
@@ -83,9 +87,9 @@ def main() -> None:
 
     for rkey, region in REGIONS.items():
         cats = {}
-        for ckey, clabel, topic in CATEGORIES:
+        for ckey, clabel, query in CATEGORIES:
             try:
-                titles = fetch_titles(feed_url(region, topic))
+                titles = fetch_titles(feed_url(region, query))
             except Exception as exc:  # keep going; backfill later
                 print(f"  ! {rkey}/{ckey}: {exc}", file=sys.stderr)
                 titles = []

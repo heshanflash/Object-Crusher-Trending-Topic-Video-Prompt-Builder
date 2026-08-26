@@ -174,7 +174,7 @@
     <p>The base instructions stay 100% fixed. The only variable that changes is the object you select — it becomes the <b>TARGET SUBJECT</b> of the industrial twin-shaft shredder master prompt.</p>
     <div class="chips-row">
       <span class="chip-static"><span class="dot"></span><span id="freshnessChip">Loading trending data…</span></span>
-      <span class="chip-static">8 categories · 4 regions · top 20 each</span>
+      <span class="chip-static">8 object categories · 4 regions · top 20 each</span>
       <span class="chip-static">Base prompt: locked &amp; unchanged</span>
     </div>
   </div>
@@ -188,7 +188,7 @@
   <!-- STEP 1 -->
   <section class="panel" id="step-category">
     <h3>Step 1 — Give a category</h3>
-    <p class="hint">Choose a category to reveal its current top twenty trending topics.</p>
+    <p class="hint">Choose a category to reveal its current top 20 trending objects.</p>
 
     <div class="lbl-row">
       <span class="section-label">Region</span>
@@ -284,8 +284,8 @@ const REGION_PARAMS = {
   sg:{label:"Singapore",  hl:"en-SG", gl:"SG", ceid:"SG:en"},
   in:{label:"India",      hl:"en-IN", gl:"IN", ceid:"IN:en"},
 };
-const CAT_ICONS = {trending:"🔥",world:"🌍",business:"💼",technology:"💻",
-  entertainment:"🎬",sports:"🏆",science:"🔬",health:"🩺"};
+const CAT_ICONS = {gadgets:"📱",supercars:"🏎️",trucks:"🚜",bikes:"🏍️",
+  drones:"🚁",appliances:"🧊",gaming:"🎮",watches:"⌚"};
 /* Live-search relays (tried in order; each with a hard timeout).
    1 = rss2json: free keyless RSS→JSON API, CORS-enabled.
    2 = r.jina.ai: reader proxy, returns markdown we scrape titles from.
@@ -296,27 +296,27 @@ const RELAYS = [
   {name:"allorigins", kind:"xml",  make:u=>`https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`},
 ];
 /* Offline fallback (snapshot of LK "Trending Now" from the last build) */
-const FALLBACK = {region:"lk", label:"Trending Now", topics:[
-  "As U.S.-Canada trade war escalates, Ontario Premier Doug Ford says Trump is \"treating us like we're Communist China\"",
-  "Live updates: Sen. Darline Graham of South Carolina, with Trump’s backing, wins GOP nomination to run for a full term",
-  "Trump administration says it might demolish the Kennedy Center if court blocks renovations",
-  "CIA Director Ratcliffe's Surprise Moscow Trip Raises Questions Over Russia, Ukraine, Iran",
-  "Experts for Prosecution Discuss Clancy’s Mental State at Time of Killings",
-  "Trump says all mines cleared from Strait of Hormuz",
-  "Trump’s Pick Wins a Closely Contested Oklahoma Primary for Governor",
-  "Beef war erupts between Trump and Senate GOP",
-  "In Headache for Republicans, Second Dan Sullivan Advances in Alaska Senate Race",
-  "22-year-old killed in Montgomery County officer-involved shooting identified",
-  "Former senior Russian official warns \"unknown sources\" could attack U.K. factories making drones for Ukraine",
-  "Dragon Ball Z theme park gets $7 billion green light",
-  "Iran and Oman hold talks on managing the Strait of Hormuz and other news from around the Middle East",
-  "At least 47 killed and dozens kidnapped in gang attack near Haiti capital",
-  "Instagram head Adam Mosseri testifies in defense of Meta in child safety trial",
-  "Musk's SpaceX to build $100bn launch facility in Louisiana",
-  "Target shares drop after Halloween costume backlash",
-  "Deloitte to pay Trump administration $21.5mn to settle ‘discriminatory’ practices investigation",
-  "Memory and Storage Configurations and Pricing for the New Mac Minis (M6/M5 Pro) and Mac Studios (M5 Max/M5 Ultra)",
-  "Geralt Returns in The Witcher 3: Wild Hunt — Songs of the Past and Remastered"
+const FALLBACK = {region:"lk", label:"Gadgets & Phones", topics:[
+  "Apple iPhone 18 Pro Design Latest: 4 New Colors And Updated Case Style",
+  "The latest iPhone Ultra rumors and leaks: Everything we know about Apple's first foldable",
+  "Apple just revealed two ways iPhone 18 Pro could get big upgrades",
+  "7 Basic iPhone Tricks I Built With iOS 27’s Revamped Shortcuts App",
+  "Pixel 11 Pro XL vs iPhone 17 Pro Max: Sample Photos Comparison",
+  "Will next year's 20th Anniversary iPhone be worth a two-decade wait?",
+  "iPhone 18 Preorders Are Coming. Here’s Everything We Know and a Few Predictions",
+  "iPhone Trade-In Values Slide Ahead of New Model Launch",
+  "Police seek 2 men after iPhone robbery leaves victim with broken leg",
+  "Apple to launch $2,000-plus foldable ‘iPhone Ultra’ in early September: report",
+  "A Smartphone Navigation App for People with Blindness and Low Vision",
+  "How To Turn Off Find My iPhone (And When You Definitely Should)",
+  "Why Did Smartphone Brands Stop Making Phones With FM Radio Support?",
+  "Here’s When Apple Will Reveal Its iPhone 18 Pro And Foldable Phone Date",
+  "iOS 27 release date: Here’s when the new iPhone update will launch",
+  "Do not trade in your iPhone during these days unless you want less money for it",
+  "iPhone Ultra testers reportedly love Apple's first foldable",
+  "Apple Maps launches ads on iPhone, here’s what’s new",
+  "Your Old iPhone X And 2018 MacBook Pro Are Obsolete Now — Here's What That Means",
+  "Apple’s Foldable iPhone Will Help Bring Some Magic Back"
 ]};
 
 /* ---------------- state ---------------- */
@@ -394,14 +394,21 @@ function renderCats(){
   }
 }
 
-/* Google News section feeds for live category refresh (mirrors scripts/fetch_trends.py) */
-const CAT_FEED_TOPIC={trending:null,world:"WORLD",business:"BUSINESS",technology:"TECHNOLOGY",
-  entertainment:"ENTERTAINMENT",sports:"SPORTS",science:"SCIENCE",health:"HEALTH"};
-function feedURLFor(topic){
+/* Google News search feeds for live category refresh (mirrors scripts/fetch_trends.py) */
+const CAT_FEED_QUERY={
+  gadgets:"smartphone OR gadget OR iphone OR \"pixel phone\"",
+  supercars:"supercar OR \"sports car\" OR \"electric car\" OR hypercar",
+  trucks:"\"heavy machinery\" OR excavator OR bulldozer OR JCB OR dump truck",
+  bikes:"motorcycle OR superbike OR \"electric bike\" OR scooter",
+  drones:"drone OR \"mirrorless camera\" OR gimbal OR action camera",
+  appliances:"refrigerator OR \"washing machine\" OR microwave OR \"home appliance\"",
+  gaming:"PlayStation OR Xbox OR \"gaming console\" OR \"gaming pc\"",
+  watches:"smartwatch OR \"fitness tracker\" OR wearable OR \"smart glasses\"",
+};
+function feedURLFor(query){
   const rp=REGION_PARAMS[state.region];
   const q=`hl=${rp.hl}&gl=${rp.gl}&ceid=${encodeURIComponent(rp.ceid)}`;
-  return topic?`https://news.google.com/rss/headlines/section/topic/${topic}?${q}`
-              :`https://news.google.com/rss?${q}`;
+  return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&${q}`;
 }
 function dataAgeH(){return state.data?(Date.now()-new Date(state.data.generatedAt).getTime())/36e5:Infinity;}
 function isStale(){return dataAgeH()>30;}
@@ -410,7 +417,7 @@ function isStale(){return dataAgeH()>30;}
 async function openCategory(key,label,cached){
   if(state.offline||!isStale()){showTopics(cached,label);return;}
   toast("Snapshot is "+relTime(state.data.generatedAt)+" old — refreshing "+label+" live…");
-  const res=await liveFetchTopics(feedURLFor(CAT_FEED_TOPIC[key]??null));
+  const res=await liveFetchTopics(feedURLFor(CAT_FEED_QUERY[key]||"gadget OR machine"));
   if(res)showTopics(res.topics,label+" (live refresh)");
   else{showTopics(cached,label+" (cached snapshot)");toast("Live refresh failed — showing the cached snapshot.","err");}
 }
