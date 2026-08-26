@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────
-#  Soori Academy — Object Crusher prompt builder
+#  Object Crusher — trending topic video prompt builder
 #  Push this project to GitHub in one go.
 #
 #  BEFORE RUNNING:
@@ -29,7 +29,7 @@ fi
 
 [ -d .git ] || git init
 git add -A
-git commit -m "Soori Academy — trending object → crusher video prompt builder" || true
+git commit -m "Object Crusher — trending object → crusher video prompt builder" || true
 git branch -M main
 git remote remove origin 2>/dev/null || true
 git remote add origin "$REMOTE"

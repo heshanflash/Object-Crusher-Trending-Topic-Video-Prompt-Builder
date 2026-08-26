@@ -1,4 +1,4 @@
-# Soori Academy — Object Crusher · Trending Topic Video Prompt Builder
+# Object Crusher · Trending Topic Video Prompt Builder
 
 > **🔴 Live site:** https://heshanflash.github.io/soori-academy-object-crusher/
 > *(also linked in the repo's **About → Description** so visitors reach the live site straight from the repo page)*
@@ -7,10 +7,10 @@ A zero-dependency static website that:
 
 1. **Fetches the current top twenty trending topics** (Google News trending headlines, refreshed automatically every 6 hours by a GitHub Action),
 2. lets the visitor **pick a category and a region** — or search any custom topic (JCB, truck, car, smartphones, supercars…),
-3. **inserts the selected object as the `TARGET SUBJECT`** of the fixed **Soori Academy Object Crusher master video prompt** (industrial twin-shaft shredder, raw 9:16 documentary footage, workshop ASMR audio) — every base instruction stays byte-for-byte identical,
+3. **inserts the selected object as the `TARGET SUBJECT`** of the fixed **Object Crusher master video prompt** (industrial twin-shaft shredder, raw 9:16 documentary footage, workshop ASMR audio) — every base instruction stays byte-for-byte identical,
 4. outputs the complete, ready-to-paste master prompt with one-click **copy** and **.txt download**.
 
-Built for **Soori Academy** — AI industrial shredder/crushing videos.
+Built for AI industrial shredder/crushing videos.
 
 ---
 

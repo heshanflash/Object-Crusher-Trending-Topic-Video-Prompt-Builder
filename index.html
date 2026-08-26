@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Soori Academy — Object Crusher · Trending Topic Video Prompt Builder</title>
-<meta name="description" content="Fetch today's top 20 trending topics, pick one, and instantly build the Soori Academy Object Crusher master video prompt with that subject inserted.">
+<title>Object Crusher · Trending Topic Video Prompt Builder</title>
+<meta name="description" content="Fetch today's top 20 trending topics, pick one, and instantly build the Object Crusher master video prompt with that subject inserted.">
 <style>
   :root{
     --bg:#0c0b08; --panel:#14120c; --panel2:#100e09; --border:#2a2617; --border2:#38321d;
@@ -164,14 +164,14 @@
       </svg>
     </div>
     <div class="brand">
-      <h1>SOORI <span class="yk">ACADEMY</span></h1>
-      <p>OBJECT CRUSHER · Trending Topic → Industrial Shredder Video Prompt</p>
+      <h1>OBJECT <span class="yk">CRUSHER</span></h1>
+      <p>Trending Topic → Industrial Shredder Video Prompt</p>
     </div>
   </header>
 
   <div class="hero">
     <h2>Pick what's <em>trending right now</em> — and feed it to the crusher.</h2>
-    <p>The base instructions stay 100% fixed. The only variable that changes is the object you select — it becomes the <b>TARGET SUBJECT</b> of the Soori Academy industrial twin-shaft shredder master prompt.</p>
+    <p>The base instructions stay 100% fixed. The only variable that changes is the object you select — it becomes the <b>TARGET SUBJECT</b> of the industrial twin-shaft shredder master prompt.</p>
     <div class="chips-row">
       <span class="chip-static"><span class="dot"></span><span id="freshnessChip">Loading trending data…</span></span>
       <span class="chip-static">8 categories · 4 regions · top 20 each</span>
@@ -243,7 +243,7 @@
   </section>
 
   <footer>
-    <div><b>SOORI ACADEMY</b> · Trending data: Google News RSS · Auto-refreshed every 6h by GitHub Actions</div>
+    <div><b>OBJECT CRUSHER</b> · Trending data: Google News RSS · Auto-refreshed every 6h by GitHub Actions</div>
     <div id="footerStamp"></div>
   </footer>
 </div>
@@ -251,12 +251,12 @@
 <div class="toast" id="toast"></div>
 
 <!-- ================================================================
-     BASE MASTER PROMPT — SOORI ACADEMY (OBJECT CRUSHER)
+     BASE MASTER PROMPT — OBJECT CRUSHER
      (DO NOT EDIT INSTRUCTIONS; the ONLY variable is {{OBJECT_NAME}},
      replaced with the selected object on Step 3)
 ================================================================== -->
 <script type="text/plain" id="master-template">
-### MASTER VIDEO PROMPT — SOORI ACADEMY (OBJECT CRUSHER)
+### MASTER VIDEO PROMPT — OBJECT CRUSHER
 
 **INDUSTRIAL TWIN-SHAFT SHREDDER CRUSHING VIDEO**
 
@@ -551,7 +551,7 @@ function downloadPrompt(){
   const blob=new Blob([state.promptText],{type:"text/plain;charset=utf-8"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download=`soori-academy-crusher-prompt-${slugify(state.topic)}.txt`;
+  a.download=`object-crusher-prompt-${slugify(state.topic)}.txt`;
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast("Downloaded .txt ✓","ok");
