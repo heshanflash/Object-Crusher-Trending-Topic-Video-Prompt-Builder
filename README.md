@@ -1,6 +1,6 @@
 # Object Crusher · Trending Topic Video Prompt Builder
 
-> **🔴 Live site:** https://heshanflash.github.io/soori-academy-object-crusher/
+> **🔴 Live site:** https://heshanflash.github.io/Object-Crusher-Trending-Topic-Video-Prompt-Builder/
 > *(also linked in the repo's **About → Description** so visitors reach the live site straight from the repo page)*
 
 A zero-dependency static website that:

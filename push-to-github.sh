@@ -12,8 +12,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 read -rp "GitHub username or org: " GH_USER
-read -rp "Repository name [soori-academy-object-crusher]: " GH_REPO
-GH_REPO=${GH_REPO:-soori-academy-object-crusher}
+read -rp "Repository name [Object-Crusher-Trending-Topic-Video-Prompt-Builder]: " GH_REPO
+GH_REPO=${GH_REPO:-Object-Crusher-Trending-Topic-Video-Prompt-Builder}
 
 echo
 echo "Remote protocol:"
