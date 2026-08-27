@@ -27,8 +27,12 @@ GitHub Pages ◄────────────────── index.htm
 
 - **No API keys, no backend, no build step.** Plain HTML/CSS/JS in one file.
 - Preset categories load instantly from the baked JSON. The **custom search box** fetches live headlines at click-time through a relay chain (rss2json → r.jina.ai → allorigins, with 10 s timeouts and graceful fallback).
-- **Self-healing:** if the snapshot grows stale (>30 h — e.g. while Actions are paused), clicking any category live-refreshes it automatically, so the site can never get stuck on old topics.
-- If `data/trends.json` can't be loaded, the site drops into offline mode: a cached fallback list is shown, and prompt generation still works for any typed object.
+- **Never goes stale (three refresh layers):**
+  1. **GitHub Action** republishes `data/trends.json` every 6 hours (see *Troubleshooting* if its runs fail instantly — that's an account/billing lock, not this repo).
+  2. **In-browser auto-refresh:** if the snapshot is older than **6 h** — e.g. while Actions is paused — the page silently live-refreshes **all 8 categories** for your region via the relay chain in the background, updates the freshness badge, and caches the result in `localStorage` (so the next visit is fresh even if `trends.json` is unreachable). Switching region triggers the same auto-refresh for that region.
+  3. **Click-time self-heal:** clicking any category on a stale/empty snapshot fetches that category live first; on failure it falls back to the newest cached copy, then to the offline fallback list.
+- The last good snapshot is **never wiped**: `fetch_trends.py` retries every feed 3×, backfills sparse categories from Global/US and the previous snapshot, writes atomically, and refuses to publish an empty file.
+- If `data/trends.json` can't be loaded at all, the site drops into offline mode: a cached fallback list is shown, and prompt generation still works for any typed object.
 
 ## Project structure
 
@@ -82,10 +86,12 @@ python3 scripts/fetch_trends.py
 
 ## Troubleshooting
 
-- **Trends look stale:** open the site and click any category — it self-heals by
-  fetching that category live. Then check the repo's **Actions** tab: if jobs say
-  *"account is locked due to a billing issue"*, clear it at
-  <https://github.com/settings/billing> and the 6-hourly refresh resumes by itself.
+- **Action runs fail instantly (a few seconds, no log steps):** that means
+  GitHub Actions itself is blocked on the account — almost always a billing
+  lock. Clear it at <https://github.com/settings/billing> and the 6-hourly
+  refresh resumes on its own. **The site keeps itself fresh meanwhile** via
+  the in-browser auto-refresh (see "Never goes stale" above), so visitors see
+  live trends either way.
 - **Live search button does nothing for a few seconds:** normal — it walks a chain
   of relays with 10 s timeouts and shows results as soon as one answers.
 
