@@ -243,7 +243,7 @@
   </section>
 
   <footer>
-    <div><b>OBJECT CRUSHER</b> · Trending data: Google News RSS · Auto-refreshed every 6h by GitHub Actions</div>
+    <div><b>OBJECT CRUSHER</b> · Trending data: Google News RSS · Refreshed every 6h by GitHub Actions + live in-browser fallback</div>
     <div id="footerStamp"></div>
   </footer>
 </div>
@@ -320,23 +320,39 @@ const FALLBACK = {region:"lk", label:"Gadgets & Phones", topics:[
 ]};
 
 /* ---------------- state ---------------- */
-const state = {data:null, offline:false, region:"lk", topics:[], catLabel:"", promptText:"", topic:""};
+const state = {data:null, offline:false, region:"lk", topics:[], catLabel:"", promptText:"", topic:"", liveJob:null, catLiveAt:{}};
 const $ = id => document.getElementById(id);
 const TEMPLATE = $("master-template").textContent.trim();
 
+/* Freshness policy: the GitHub Action re-publishes trends.json every 6h.
+   If the snapshot is older than that (Actions paused / billing lock), the
+   browser silently live-refreshes ALL categories for the active region via
+   the relay chain, caches the result in localStorage, and keeps going —
+   the site can never stay stuck on stale topics. */
+const STALE_AFTER_H = 6;      // hours after which the snapshot counts as stale
+const MIN_AUTO_RETRY_MIN = 5; // min minutes between BACKGROUND refresh attempts
+const CAT_REUSE_MIN = 10;     // min minutes a per-category live result is reused
+const LS_TRENDS = "oc_trends_v1";
+const LS_ATTEMPT = "oc_live_attempt_v1";
+
 /* ---------------- helpers ---------------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function safeScroll(el,opts){try{if(el&&typeof el.scrollIntoView==="function")el.scrollIntoView(opts);}catch(e){}}
 function toast(msg, kind=""){
   const t=$("toast"); t.textContent=msg; t.className="toast show "+kind;
   clearTimeout(t._h); t._h=setTimeout(()=>t.className="toast",2600);
 }
 function relTime(iso){
-  const s=(Date.now()-new Date(iso).getTime())/1000;
+  let s=(Date.now()-new Date(iso).getTime())/1000;
+  if(!isFinite(s)||s<0)s=0;
   if(s<90)return"just now"; if(s<3600)return Math.floor(s/60)+" min ago";
   if(s<86400)return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago";
 }
 function cleanTitle(t){
   const i=t.lastIndexOf(" - ");
-  return (i>8? t.slice(0,i):t).trim();
+  if(i<0)return t.trim();
+  const head=t.slice(0,i).trim();
+  return head.length>8?head:t.trim();
 }
 function slugify(s){
   return s.toLowerCase().replace(/['"’]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48)||"object";
@@ -348,22 +364,52 @@ function setStep(n){
 }
 
 /* ---------------- data ---------------- */
+function loadCache(){
+  try{
+    const c=JSON.parse(localStorage.getItem(LS_TRENDS)||"null");
+    if(c&&c.generatedAt&&c.regions&&Object.keys(c.regions).length)return c;
+  }catch(e){}
+  return null;
+}
+function saveCache(d){try{localStorage.setItem(LS_TRENDS,JSON.stringify(d));}catch(e){}}
+function fresher(a,b){
+  if(a&&b)return new Date(a.generatedAt)>=new Date(b.generatedAt)?a:b;
+  return a||b;
+}
+
 async function loadData(){
+  let file=null;
   try{
     const r=await fetch("data/trends.json",{cache:"no-store"});
     if(!r.ok) throw new Error("HTTP "+r.status);
-    state.data=await r.json();
-    const ageTxt=relTime(state.data.generatedAt);
-    $("freshnessChip").textContent="Trends updated "+ageTxt+(isStale()?" — click any category for a live refresh":" · auto-refresh 6h");
-    $("footerStamp").textContent="Snapshot: "+new Date(state.data.generatedAt).toUTCString();
-  }catch(e){
-    state.offline=true;
+    const j=await r.json();
+    if(j&&j.regions&&Object.keys(j.regions).length) file=j;
+  }catch(e){/* fall through to cache / offline mode */}
+  state.data=fresher(file,loadCache());
+  state.offline=!state.data;
+  if(state.offline){
     $("freshnessChip").textContent="Offline mode — showing cached fallback topics";
     $("footerStamp").textContent="trends.json unavailable — prompt builder still works for typed objects";
+  }else{
+    $("footerStamp").textContent="Snapshot: "+new Date(state.data.generatedAt).toUTCString();
   }
-  renderRegions(); renderCats();
+  renderRegions(); renderCats(); updateChip();
   if(state.offline){
-    showTopics(FALLBACK.topics, FALLBACK.label+" (cached fallback)");
+    showTopics(FALLBACK.topics,FALLBACK.label+" (cached fallback)");
+  }else{
+    /* auto live-refresh in the background when the snapshot is stale (>6h) */
+    autoRefreshIfStale(state.region,true);
+  }
+}
+
+function updateChip(){
+  if(state.offline||!state.data)return;
+  const el=$("freshnessChip");
+  if(state.liveJob){
+    el.textContent="Trends updated "+relTime(state.data.generatedAt)+" — refreshing live…";
+  }else{
+    const stale=dataAgeH()>STALE_AFTER_H;
+    el.textContent="Trends updated "+relTime(state.data.generatedAt)+(stale?" — click any category for a live refresh":" · auto-refresh 6h");
   }
 }
 
@@ -374,7 +420,8 @@ function renderRegions(){
     const b=document.createElement("button");
     b.className="region-btn"+(k===state.region?" active":"");
     b.textContent=REGION_PARAMS[k].label;
-    b.onclick=()=>{state.region=k; renderRegions(); renderCats();};
+    b.onclick=()=>{state.region=k; state.catLiveAt={}; renderRegions(); renderCats();
+      autoRefreshIfStale(k,true);};
     box.appendChild(b);
   }
 }
@@ -386,10 +433,12 @@ function renderCats(){
     b.onclick=()=>showTopics(FALLBACK.topics,"Trending Now (cached fallback)");
     box.appendChild(b); return;
   }
-  const cats=state.data.regions[state.region].categories;
+  const rd=state.data&&state.data.regions[state.region];
+  if(!rd)return;
+  const cats=rd.categories;
   for(const[key,cat]of Object.entries(cats)){
-    const b=catButton(key,cat.label,cat.topics.length);
-    b.onclick=()=>openCategory(key,cat.label,cat.topics);
+    const b=catButton(key,cat.label,(cat.topics||[]).length);
+    b.onclick=()=>openCategory(key,cat.label,cat.topics||[]);
     box.appendChild(b);
   }
 }
@@ -405,28 +454,109 @@ const CAT_FEED_QUERY={
   gaming:"PlayStation OR Xbox OR \"gaming console\" OR \"gaming pc\"",
   watches:"smartwatch OR \"fitness tracker\" OR wearable OR \"smart glasses\"",
 };
-function feedURLFor(query){
-  const rp=REGION_PARAMS[state.region];
+function feedURLFor(query,rk){
+  const rp=REGION_PARAMS[rk||state.region];
   const q=`hl=${rp.hl}&gl=${rp.gl}&ceid=${encodeURIComponent(rp.ceid)}`;
   return `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&${q}`;
 }
 function dataAgeH(){return state.data?(Date.now()-new Date(state.data.generatedAt).getTime())/36e5:Infinity;}
-function isStale(){return dataAgeH()>30;}
+function isStale(){return dataAgeH()>STALE_AFTER_H;}
 
-/* open a category — instant from the snapshot when fresh; auto live-heals when stale */
+/* Kick off a background refresh of every category in one region —
+   only when the snapshot is stale, and throttled so relays aren't hammered. */
+function autoRefreshIfStale(regionKey,background){
+  if(state.offline||!state.data||state.liveJob)return;
+  if(!isStale())return;
+  if(background){
+    let last=0;
+    try{last=+(localStorage.getItem(LS_ATTEMPT)||0);}catch(e){}
+    if(Date.now()-last<MIN_AUTO_RETRY_MIN*60000)return;
+  }
+  try{localStorage.setItem(LS_ATTEMPT,String(Date.now()));}catch(e){}
+  updateChip();
+  state.liveJob=refreshRegionLive(regionKey).finally(()=>{state.liveJob=null;updateChip();});
+}
+
+/* Live-refresh every category of one region through the relay chain,
+   merge results into the snapshot, cache in localStorage. */
+async function refreshRegionLive(regionKey){
+  const rd=state.data&&state.data.regions[regionKey];
+  if(!rd||!rd.categories)return false;
+  let got=0;
+  const total=Object.keys(rd.categories).length;
+  for(const key of Object.keys(rd.categories)){
+    const res=await liveFetchTopics(feedURLFor(CAT_FEED_QUERY[key]||"gadget OR machine",regionKey));
+    if(res&&res.topics.length){
+      rd.categories[key].topics=res.topics.slice(0,20);
+      state.catLiveAt[regionKey+"/"+key]=Date.now();
+      got++;
+    }
+    await new Promise(r=>setTimeout(r,250)); // be polite to the relays
+  }
+  if(got){
+    state.data.generatedAt=new Date().toISOString();
+    state.offline=false;
+    saveCache(state.data);
+    $("footerStamp").textContent="Snapshot: "+new Date(state.data.generatedAt).toUTCString()+" (live)";
+  }
+  renderCats();
+  if(got)toast("Trending topics refreshed live ✓ ("+got+"/"+total+" categories)","ok");
+  else toast("Live refresh failed — will retry automatically. Cached topics still work.","err");
+  return got>0;
+}
+
+/* best cached copy of a category across all regions (last-resort backfill) */
+function latestAltTopics(key){
+  if(!state.data)return null;
+  let best=null;
+  for(const r of Object.values(state.data.regions)){
+    const c=r.categories&&r.categories[key];
+    if(c&&c.topics.length&&(!best||c.topics.length>best.length))best=c.topics;
+  }
+  return best;
+}
+
+/* open a category — instant when fresh; auto live-heals when stale or empty */
 async function openCategory(key,label,cached){
-  if(state.offline||!isStale()){showTopics(cached,label);return;}
-  toast("Snapshot is "+relTime(state.data.generatedAt)+" old — refreshing "+label+" live…");
-  const res=await liveFetchTopics(feedURLFor(CAT_FEED_QUERY[key]||"gadget OR machine"));
-  if(res)showTopics(res.topics,label+" (live refresh)");
-  else{showTopics(cached,label+" (cached snapshot)");toast("Live refresh failed — showing the cached snapshot.","err");}
+  if(!state.offline&&cached&&cached.length&&!isStale()){showTopics(cached,label);return;}
+  /* reuse a recent per-category live result instead of re-hitting the relay */
+  const catKey=state.region+"/"+key;
+  const rd=state.data&&state.data.regions[state.region];
+  if(state.catLiveAt[catKey]&&Date.now()-state.catLiveAt[catKey]<CAT_REUSE_MIN*60000&&rd&&rd.categories[key]&&rd.categories[key].topics.length){
+    showTopics(rd.categories[key].topics,label+" (live · cached)");
+    return;
+  }
+  toast(cached&&cached.length
+    ?"Snapshot is "+relTime(state.data.generatedAt)+" old — refreshing "+label+" live…"
+    :"No cached topics for "+label+" — fetching live…");
+  const res=await liveFetchTopics(feedURLFor(CAT_FEED_QUERY[key]||"gadget OR machine",state.region));
+  if(res&&res.topics.length){
+    if(rd&&rd.categories[key]){
+      rd.categories[key].topics=res.topics.slice(0,20);
+      saveCache(state.data);
+    }
+    state.catLiveAt[catKey]=Date.now();
+    showTopics(res.topics,label+" (live)");
+    return;
+  }
+  if(!cached||!cached.length){
+    const alt=latestAltTopics(key);
+    if(alt&&alt.length){
+      showTopics(alt,label+" (cached snapshot)");renderCats();
+      toast("Live fetch failed — showing cached topics.","err");return;
+    }
+    showTopics(FALLBACK.topics,FALLBACK.label+" (cached fallback)");
+    toast("Live fetch failed — showing cached fallback topics.","err");return;
+  }
+  showTopics(cached,label+" (cached snapshot)");
+  toast("Live refresh failed — showing the cached snapshot.","err");
 }
 
 function catButton(key,label,count){
   const b=document.createElement("button"); b.className="cat-btn";
   b.innerHTML=`<span class="cicon">${CAT_ICONS[key]||"📌"}</span>
-    <span class="cname">${label}</span>
-    <span class="ccount">top ${count} trending</span>`;
+    <span class="cname">${esc(label)}</span>
+    <span class="ccount">${count?("top "+count+" trending"):"loading live…"}</span>`;
   return b;
 }
 
@@ -437,8 +567,8 @@ function showTopics(topics,label){
   $("topicsLoading").hidden=true;
   setStep(2);
   $("topicsMeta").innerHTML=
-    `<span>Category: <b>${label}</b></span>
-     <span>Region: <b>${REGION_PARAMS[state.region].label}</b></span>
+    `<span>Category: <b>${esc(label)}</b></span>
+     <span>Region: <b>${esc(REGION_PARAMS[state.region].label)}</b></span>
      <span>${state.offline?"Showing cached data":state.data?"Updated "+relTime(state.data.generatedAt):"Live results"}</span>`;
   const ul=$("topicList"); ul.innerHTML="";
   state.topics.forEach((t,i)=>{
@@ -449,7 +579,7 @@ function showTopics(topics,label){
     b.onclick=()=>generate(t);
     li.appendChild(b); ul.appendChild(li);
   });
-  $("step-topics").scrollIntoView({behavior:"smooth",block:"start"});
+  safeScroll($("step-topics"),{behavior:"smooth",block:"start"});
 }
 
 /* ---------------- live fetch chain ---------------- */
@@ -527,10 +657,10 @@ function generate(topic){
   $("outStats").innerHTML=
     `<span>${slots} subject slot${slots===1?"":"s"} filled</span><span>${state.promptText.length.toLocaleString()} characters</span>
      <span>${state.promptText.split(/\s+/).length.toLocaleString()} words</span>
-     <span>Only variable changed: <b style="color:var(--hazard)">${topic}</b></span>`;
+     <span>Only variable changed: <b style="color:var(--hazard)">${esc(topic)}</b></span>`;
   $("step-topics").hidden=true; $("step-output").hidden=false;
   setStep(3);
-  $("step-output").scrollIntoView({behavior:"smooth",block:"start"});
+  safeScroll($("step-output"),{behavior:"smooth",block:"start"});
   toast("Crusher prompt generated ✓","ok");
 }
 
@@ -574,10 +704,10 @@ $("customSearch").addEventListener("keydown",e=>{if(e.key==="Enter")$("customSea
 $("manualPickBtn").onclick=()=>generate(resolveManual($("manualPick").value));
 $("manualPick").addEventListener("keydown",e=>{if(e.key==="Enter")$("manualPickBtn").click();});
 $("backToCats").onclick=()=>{$("step-topics").hidden=true;$("step-category").hidden=false;setStep(1);
-  $("step-category").scrollIntoView({behavior:"smooth"});};
+  safeScroll($("step-category"),{behavior:"smooth"});};
 $("restartBtn").onclick=()=>{$("step-output").hidden=true;$("step-category").hidden=false;setStep(1);
   $("manualPick").value="";$("customSearch").value="";
-  $("step-category").scrollIntoView({behavior:"smooth"});};
+  safeScroll($("step-category"),{behavior:"smooth"});};
 $("copyBtn").onclick=copyPrompt;
 $("dlBtn").onclick=downloadPrompt;
 
